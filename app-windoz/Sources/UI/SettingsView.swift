@@ -251,8 +251,9 @@ struct SettingsView: View {
     private var aboutSection: some View {
         Section("About") {
             LabeledContent("Version", value: AppContainer.displayVersion)
-            LabeledContent("Engine", value: "Wine ARM64EC · FEX · DXMT · D3D12")
+            LabeledContent("Engine", value: "Madeira · Wine ARM64EC · FEX · DXMT · D3D12")
             LabeledContent("Install", value: AppEnvironment.installKind)
+            Link("Forked from Madeira (willfaust/Madeira)", destination: URL(string: "https://github.com/willfaust/Madeira")!)
             Link("Source code (GPL-3.0-or-later)", destination: URL(string: "https://github.com/MiliFRR/windoz")!)
             NavigationLink("Licenses") { LicensesView() }
         }

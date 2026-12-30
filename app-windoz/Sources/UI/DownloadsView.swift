@@ -22,11 +22,16 @@ struct DownloadsView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     controls
                     if everythingIsQuiet {
-                        GlassCard {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text("Nothing downloading").font(.headline).foregroundStyle(.white)
-                                Text("Install a game from a store, or a Windows runtime, and it appears here.")
-                                    .font(.footnote).foregroundStyle(.white.opacity(0.6))
+                        GlassCard(padding: 20) {
+                            HStack(spacing: 14) {
+                                Image(systemName: "arrow.down.circle.fill")
+                                    .font(.title2)
+                                    .foregroundStyle(Theme.accent)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("Nothing downloading").font(.headline).foregroundStyle(.primary)
+                                    Text("Install a game from a store, or a Windows runtime, and it appears here.")
+                                        .font(.footnote).foregroundStyle(.secondary)
+                                }
                             }
                         }
                     }
@@ -35,6 +40,8 @@ struct DownloadsView: View {
                     windozSection
                 }
                 .padding(Metrics.pagePadding)
+                .frame(maxWidth: Metrics.maxReadableWidth)
+                .frame(maxWidth: .infinity)
             }
         }
         .navigationTitle("Downloads")

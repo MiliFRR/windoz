@@ -1,8 +1,8 @@
 import SwiftUI
 import UIKit
 
-/// Cover art for a game. Falls back to a generated tile with the title's
-/// initials so the shelf never shows an empty grey box.
+/// Cover art for a game. Falls back to a gradient tile with a subtle
+/// controller watermark and title initials so missing art still feels finished.
 ///
 /// The image is decoded off the main thread through `CoverArtCache` (idle-heat
 /// fix): re-rendering the shelf no longer re-reads every tile from disk.
@@ -25,12 +25,20 @@ struct CoverArtView: View {
                     .aspectRatio(contentMode: .fill)
             } else {
                 Theme.tileGradient
+                Image(systemName: "gamecontroller.fill")
+                    .font(.system(size: 30, weight: .regular))
+                    .foregroundStyle(.white.opacity(0.08))
+                    .offset(y: 12)
                 Text(initials)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .font(.title3.weight(.bold))
+                    .foregroundStyle(.white.opacity(0.75))
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: corner, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.09), lineWidth: 1))
+        .shadow(color: .black.opacity(0.28), radius: 6, y: 3)
         .task(id: imagePath) {
             guard let imagePath, !imagePath.isEmpty else {
                 image = nil
@@ -55,11 +63,13 @@ struct StoreIcon: View {
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)
+            RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
                 .fill(LinearGradient(colors: palette, startPoint: .topLeading, endPoint: .bottomTrailing))
+            RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.16), lineWidth: 1)
             Text(monogram)
                 .font(.system(size: size * (monogram.count > 1 ? 0.34 : 0.44),
-                              weight: .semibold, design: .rounded))
+                              weight: .bold, design: .rounded))
                 .foregroundStyle(.white)
         }
         .frame(width: size, height: size)
@@ -80,23 +90,22 @@ struct StoreIcon: View {
     private var palette: [Color] {
         switch id {
         case .local:
-            return [Color(red: 0.32, green: 0.36, blue: 0.44), Color(red: 0.16, green: 0.18, blue: 0.24)]
+            return [Color(red: 0.32, green: 0.38, blue: 0.48), Color(red: 0.16, green: 0.19, blue: 0.26)]
         case .steam:
-            return [Color(red: 0.16, green: 0.36, blue: 0.58), Color(red: 0.05, green: 0.12, blue: 0.24)]
+            return [Color(red: 0.16, green: 0.40, blue: 0.64), Color(red: 0.05, green: 0.14, blue: 0.28)]
         case .epic:
-            return [Color(red: 0.22, green: 0.22, blue: 0.25), Color(red: 0.05, green: 0.05, blue: 0.07)]
+            return [Color(red: 0.25, green: 0.25, blue: 0.30), Color(red: 0.08, green: 0.08, blue: 0.10)]
         case .gog:
-            return [Color(red: 0.45, green: 0.28, blue: 0.72), Color(red: 0.18, green: 0.09, blue: 0.34)]
+            return [Color(red: 0.48, green: 0.30, blue: 0.78), Color(red: 0.20, green: 0.10, blue: 0.38)]
         case .rockstar:
-            return [Color(red: 0.85, green: 0.55, blue: 0.15), Color(red: 0.38, green: 0.20, blue: 0.05)]
+            return [Color(red: 0.90, green: 0.58, blue: 0.16), Color(red: 0.42, green: 0.22, blue: 0.05)]
         case .ea:
-            return [Color(red: 0.78, green: 0.18, blue: 0.22), Color(red: 0.32, green: 0.05, blue: 0.08)]
+            return [Color(red: 0.82, green: 0.20, blue: 0.24), Color(red: 0.34, green: 0.06, blue: 0.09)]
         }
     }
 }
 
-/// A small badge (store, anti-cheat, compatibility). Plain and compact — no
-/// capsule outline, no glow.
+/// A small badge (store, anti-cheat, compatibility).
 struct Badge: View {
     let text: String
     var systemImage: String?
@@ -105,12 +114,44 @@ struct Badge: View {
     var body: some View {
         HStack(spacing: 3) {
             if let systemImage { Image(systemName: systemImage).font(.caption2.weight(.semibold)) }
-            Text(text).font(.caption2.weight(.medium))
+            Text(text).font(.caption2.weight(.semibold))
         }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 3)
-        .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+        .padding(.horizontal, 7)
+        .padding(.vertical, 3.5)
+        .background(tint.opacity(0.16), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .strokeBorder(tint.opacity(0.24), lineWidth: 0.75))
         .foregroundStyle(tint)
+    }
+}
+
+/// A compact pill showing live engine/status info at the top of Home.
+struct StatusPill: View {
+    let title: String
+    var systemImage: String?
+    var tint: Color = Theme.accent
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if let systemImage {
+                Image(systemName: systemImage)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(tint)
+            } else {
+                Circle()
+                    .fill(tint)
+                    .frame(width: 7, height: 7)
+            }
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 11)
+        .padding(.vertical, 7)
+        .background(Theme.cardSurface, in: Capsule())
+        .overlay(Capsule().strokeBorder(tint.opacity(0.28), lineWidth: 1))
     }
 }
 
@@ -123,8 +164,7 @@ struct HealthDot: View {
     }
 }
 
-/// The app's primary action: a standard filled iOS button with the app's one
-/// gradient, not a console bar.
+/// The app's primary action: filled gradient button with a crisp highlight rim.
 struct PrimaryButton: View {
     let title: String
     var systemImage: String = "play.fill"
@@ -148,7 +188,10 @@ struct PrimaryButton: View {
             .background(
                 RoundedRectangle(cornerRadius: Metrics.cardCorner, style: .continuous)
                     .fill(Theme.actionGradient))
-            .shadow(color: Theme.accentDeep.opacity(0.28), radius: 8, y: 3)
+            .overlay(
+                RoundedRectangle(cornerRadius: Metrics.cardCorner, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
+            .shadow(color: Theme.accentDeep.opacity(0.32), radius: 10, y: 4)
             .opacity(enabled && !busy ? 1 : 0.45)
         }
         .buttonStyle(.plain)
@@ -157,33 +200,52 @@ struct PrimaryButton: View {
     }
 }
 
-/// A small selectable pill, used for the Library's filter row: flat fill when
-/// idle, accent-tinted when chosen.
+/// A small selectable pill, used for the Library's filter row.
 struct Chip: View {
     let title: String
+    var count: Int? = nil
     var selected: Bool
 
     var body: some View {
-        Text(title)
-            .font(.footnote.weight(.medium))
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .background(
-                Capsule().fill(selected
-                    ? Theme.accent.opacity(0.22)
-                    : Color(uiColor: .secondarySystemFill)))
-            .foregroundStyle(selected ? Theme.accent : .primary)
+        HStack(spacing: 5) {
+            Text(title)
+                .font(.footnote.weight(.semibold))
+            if let count {
+                Text("\(count)")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(selected ? Theme.accent : .secondary)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .background(
+            Capsule().fill(selected
+                ? Theme.accent.opacity(0.20)
+                : Theme.cardSurface))
+        .overlay(
+            Capsule().strokeBorder(selected ? Theme.accent.opacity(0.55) : Theme.cardBorder, lineWidth: 1))
+        .foregroundStyle(selected ? Theme.accent : .primary)
     }
 }
 
-/// A section title in the normal iOS sense: sentence case, headline weight.
+/// A section title with an optional muted count or caption on the trailing side.
 struct SectionHeader: View {
     let title: String
+    var detail: String? = nil
+
     var body: some View {
-        Text(title)
-            .font(.headline)
-            .foregroundStyle(.primary)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        HStack(alignment: .firstTextBaseline) {
+            Text(title)
+                .font(.headline.weight(.semibold))
+                .foregroundStyle(.primary)
+            Spacer(minLength: 8)
+            if let detail {
+                Text(detail)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -230,13 +292,16 @@ struct HeroArtView: View {
     @State private var image: UIImage?
 
     var body: some View {
-        Group {
+        ZStack {
             if let image {
                 Image(uiImage: image)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
             } else {
                 Theme.heroGradient
+                Image(systemName: "gamecontroller.fill")
+                    .font(.system(size: 64, weight: .light))
+                    .foregroundStyle(.white.opacity(0.08))
             }
         }
         .task(id: path) {

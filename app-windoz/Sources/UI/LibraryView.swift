@@ -62,6 +62,8 @@ struct LibraryView: View {
                     storesSection
                 }
                 .padding(Metrics.pagePadding)
+                .frame(maxWidth: Metrics.maxReadableWidth)
+                .frame(maxWidth: .infinity)
             }
         }
         .navigationTitle("Library")
@@ -109,7 +111,9 @@ struct LibraryView: View {
     // MARK: - Games
 
     @ViewBuilder private var gamesSection: some View {
-        SectionHeader(title: "Games")
+        SectionHeader(
+            title: "Games",
+            detail: library.games.isEmpty ? nil : "\(filteredGames.count) shown")
         if library.games.isEmpty {
             GlassCard {
                 VStack(alignment: .leading, spacing: 6) {
@@ -142,12 +146,17 @@ struct LibraryView: View {
         }
     }
 
+    private func count(for option: LibraryFilter) -> Int {
+        guard let store = option.store else { return library.games.count }
+        return library.games.filter { $0.storeID == store.rawValue }.count
+    }
+
     private var filterRow: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(LibraryFilter.allCases) { option in
                     Button { filter = option } label: {
-                        Chip(title: option.title, selected: filter == option)
+                        Chip(title: option.title, count: count(for: option), selected: filter == option)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Show \(option.title) games")
@@ -159,17 +168,22 @@ struct LibraryView: View {
     }
 
     private func tile(_ game: InstalledGame) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 6) {
             CoverArtView(title: game.title, imagePath: game.coverArtPath)
                 .aspectRatio(3.0 / 4.0, contentMode: .fit)
             Text(game.title)
-                .font(.caption.weight(.medium))
+                .font(.caption.weight(.semibold))
                 .foregroundStyle(.primary)
                 .lineLimit(1)
-            Text(game.compatibility.title)
-                .font(.caption2)
-                .foregroundStyle(compatTint(game.compatibility))
-                .lineLimit(1)
+            HStack(spacing: 5) {
+                Circle()
+                    .fill(Theme.compatibilityColor(game.compatibility))
+                    .frame(width: 6, height: 6)
+                Text(game.compatibility.title)
+                    .font(.caption2)
+                    .foregroundStyle(Theme.compatibilityColor(game.compatibility))
+                    .lineLimit(1)
+            }
         }
     }
 
@@ -276,15 +290,6 @@ struct LibraryView: View {
         throw StoreError.network("No .exe was found in that folder.")
     }
 
-    private func compatTint(_ status: CompatibilityStatus) -> Color {
-        switch status {
-        case .verified: return Theme.ok
-        case .playable: return Theme.accent
-        case .runsPoorly: return Theme.warn
-        case .unsupported: return Theme.bad
-        case .unknown: return .gray
-        }
-    }
 }
 
 /// One store row: what it supports, and its sign-in state.

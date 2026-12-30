@@ -18,8 +18,8 @@ concurrency:
 
 jobs:
   typecheck:
-    name: swiftc -typecheck (iOS 26 SDK)
-    runs-on: macos-26
+    name: swiftc -typecheck (Xcode 27 / iOS 26+ target)
+    runs-on: xcode-27
     timeout-minutes: 40
     steps:
       - name: Check out windoz + Madeira
@@ -30,7 +30,11 @@ jobs:
       - name: Select newest Xcode
         run: |
           set -e
-          XC="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)"
+          ls /Applications | grep -i xcode || true
+          XC="$(ls -d /Applications/Xcode_27*.app 2>/dev/null | grep -viE 'beta|release_candidate|_rc' | sort -V | tail -n 1 || true)"
+          if [ -z "$XC" ]; then
+            XC="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -viE 'beta|release_candidate|_rc' | sort -V | tail -n 1 || true)"
+          fi
           if [ -n "$XC" ]; then sudo xcode-select -s "$XC"; fi
           xcodebuild -version
           echo "SDK: $(xcrun --sdk iphoneos --show-sdk-path)"
@@ -50,6 +54,21 @@ jobs:
             -DDEBUG \
             -import-objc-header Sources/Support/Windoz-Bridging-Header.h \
             $FILES
+
+      - name: Type-check WindozJITHelper against StikJIT
+        run: |
+          set -o pipefail
+          SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
+          cd app-windoz
+          xcrun swiftc -typecheck \
+            -sdk "$SDK" \
+            -target arm64-apple-ios26.0 \
+            -swift-version 5 \
+            -module-name WindozJITHelper \
+            -application-extension \
+            -F Frameworks/StikJIT.xcframework/ios-arm64 \
+            JITHelper/WindozJITHelper.swift \
+            Sources/Engine/WindozJITMessages.swift
 
       - name: Off-device tests — Epic download protocol (mocked HTTP)
         run: |

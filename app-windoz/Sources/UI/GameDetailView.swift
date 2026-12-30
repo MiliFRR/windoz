@@ -68,10 +68,12 @@ struct GameDetailView: View {
                         }
                     }
                     .padding(Metrics.pagePadding)
+                    .frame(maxWidth: Metrics.maxReadableWidth)
+                    .frame(maxWidth: .infinity)
                 }
             } else {
                 Text("This game is no longer in the library.")
-                    .foregroundStyle(.white.opacity(0.6))
+                    .foregroundStyle(.secondary)
             }
         }
         .navigationTitle(game?.title ?? "")

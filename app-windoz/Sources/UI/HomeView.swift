@@ -1,11 +1,14 @@
 import SwiftUI
 import UIKit
 
-/// Home is a normal iPhone shelf now: "Continue playing", "Recently added",
-/// and a compact list of the rest. No wordmark, no hero carousel, no glow.
+/// Home: live engine status strip, featured "Continue playing" card, horizontal
+/// shelves, and a compact list of the library. Adapts cleanly between iPhone
+/// and iPadOS.
 struct HomeView: View {
+    @EnvironmentObject private var engine: WindozEngine
     @EnvironmentObject private var library: GameLibrary
     @ObservedObject private var controller = ControllerManager.shared
+    @ObservedObject private var jit = JITCoordinator.shared
     @StateObject private var focus = ConsoleFocus()
     @State private var selection: InstalledGame?
 
@@ -14,7 +17,8 @@ struct HomeView: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 26) {
+            LazyVStack(alignment: .leading, spacing: 24) {
+                statusStrip
                 if library.games.isEmpty {
                     emptyState
                 } else {
@@ -34,7 +38,9 @@ struct HomeView: View {
                 }
             }
             .padding(.horizontal, Metrics.pagePadding)
-            .padding(.vertical, 8)
+            .padding(.vertical, 10)
+            .frame(maxWidth: Metrics.maxReadableWidth)
+            .frame(maxWidth: .infinity)
         }
         .background(ConsoleBackground())
         .navigationTitle("Home")
@@ -52,50 +58,108 @@ struct HomeView: View {
         }
     }
 
+    // MARK: - Status Strip
+
+    private var statusStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                Button { jit.showSetup = true } label: {
+                    StatusPill(
+                        title: jitPillTitle,
+                        tint: Theme.healthColor(engine.status.jit))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("JIT status: \(jitPillTitle)")
+
+                StatusPill(
+                    title: library.games.count == 1 ? "1 game" : "\(library.games.count) games",
+                    systemImage: "square.grid.2x2.fill",
+                    tint: Theme.accent)
+
+                if let pad = controller.connectedName {
+                    StatusPill(
+                        title: pad,
+                        systemImage: "gamecontroller.fill",
+                        tint: Theme.ok)
+                }
+
+                StatusPill(
+                    title: "Madeira Engine",
+                    systemImage: "cpu.fill",
+                    tint: Theme.accentWarm)
+            }
+            .padding(.vertical, 2)
+        }
+        .scrollClipDisabled()
+    }
+
+    private var jitPillTitle: String {
+        switch engine.status.jit {
+        case .ready: return "JIT Ready"
+        case .checking: return "Checking JIT…"
+        case .unavailable: return "JIT Off"
+        case .unknown: return "JIT"
+        }
+    }
+
     // MARK: - Shelves
 
     /// The top card: the game played most recently, drawn full-width with its
-    /// hero art and one clear play affordance. Tapping opens the game page,
-    /// where Play starts the session (and runs its preflight).
+    /// hero art, status pills, and one clear play affordance.
     private func featured(_ game: InstalledGame) -> some View {
         Button { open(game) } label: {
-            ZStack(alignment: .bottomLeading) {
+            ZStack {
                 HeroArtView(path: game.heroArtPath ?? game.coverArtPath)
                     .frame(maxWidth: .infinity)
                     .frame(height: Metrics.featuredHeight)
                     .clipped()
-                LinearGradient(colors: [Color.black.opacity(0.02), Color.black.opacity(0.74)],
-                               startPoint: .top, endPoint: .bottom)
-                HStack(alignment: .bottom, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(game.title)
-                            .font(.title3.weight(.semibold))
-                            .foregroundStyle(.white)
-                            .lineLimit(2)
-                        Text(featuredSubtitle(game))
-                            .font(.caption)
-                            .foregroundStyle(.white.opacity(0.82))
-                            .lineLimit(1)
+                LinearGradient(
+                    colors: [Color.black.opacity(0.18), Color.black.opacity(0.08), Color.black.opacity(0.84)],
+                    startPoint: .top, endPoint: .bottom)
+                VStack(alignment: .leading) {
+                    HStack(spacing: 8) {
+                        Badge(text: "Continue", systemImage: "sparkles", tint: .white)
+                        Badge(text: game.compatibility.title, tint: Theme.compatibilityColor(game.compatibility))
+                        Spacer()
                     }
-                    Spacer(minLength: 8)
-                    Image(systemName: "play.fill")
-                        .font(.footnote.weight(.bold))
+                    Spacer()
+                    HStack(alignment: .bottom, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(game.title)
+                                .font(.title2.weight(.bold))
+                                .foregroundStyle(.white)
+                                .lineLimit(2)
+                            Text(featuredSubtitle(game))
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(.white.opacity(0.82))
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: 8)
+                        HStack(spacing: 6) {
+                            Image(systemName: "play.fill")
+                                .font(.caption.weight(.bold))
+                            Text("Play")
+                                .font(.subheadline.weight(.semibold))
+                        }
                         .foregroundStyle(.white)
-                        .frame(width: 42, height: 42)
-                        .background(Circle().fill(Theme.actionGradient))
-                        .shadow(color: .black.opacity(0.3), radius: 6, y: 2)
+                        .padding(.horizontal, 16)
+                        .frame(height: 40)
+                        .background(Capsule().fill(Theme.actionGradient))
+                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
+                        .shadow(color: Theme.accentDeep.opacity(0.45), radius: 8, y: 3)
+                    }
                 }
-                .padding(14)
+                .padding(16)
             }
             .frame(maxWidth: .infinity)
             .frame(height: Metrics.featuredHeight)
             .clipShape(RoundedRectangle(cornerRadius: Metrics.cardCorner, style: .continuous))
-            .overlay {
-                if isFocused(game) {
-                    RoundedRectangle(cornerRadius: Metrics.cardCorner, style: .continuous)
-                        .strokeBorder(Theme.accent, lineWidth: 2)
-                }
-            }
+            .overlay(
+                RoundedRectangle(cornerRadius: Metrics.cardCorner, style: .continuous)
+                    .strokeBorder(
+                        isFocused(game) ? Theme.accent : Color.white.opacity(0.12),
+                        lineWidth: isFocused(game) ? 2 : 1))
+            .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Continue playing \(game.title)")
@@ -105,13 +169,13 @@ struct HomeView: View {
         var parts: [String] = []
         if let last = game.lastPlayedAt { parts.append("Played \(Self.relativeText(last))") }
         if game.playtimeSeconds > 0 { parts.append(game.playtimeSeconds.playtimeDescription) }
-        parts.append(game.compatibility.title)
+        if let store = StoreID(rawValue: game.storeID) { parts.append(store.title) }
         return parts.joined(separator: " · ")
     }
 
     private func shelf(title: String, games: [InstalledGame], width: CGFloat, height: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionHeader(title: title)
+            SectionHeader(title: title, detail: "\(games.count)")
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 12) {
                     ForEach(games) { game in
@@ -149,12 +213,14 @@ struct HomeView: View {
         }
     }
 
-    /// The rest of the library as a plain list, the way a first-party library
-    /// tab draws it. The full grid lives in the Library tab.
+    /// The rest of the library as a compact elevated list.
     private var allGames: some View {
         let shown = Array(library.games.prefix(8))
         return VStack(alignment: .leading, spacing: 10) {
-            SectionHeader(title: "All games")
+            SectionHeader(title: "All games",
+                          detail: library.games.count > shown.count
+                            ? "\(shown.count) of \(library.games.count)"
+                            : "\(library.games.count)")
             VStack(spacing: 0) {
                 ForEach(Array(shown.enumerated()), id: \.element.id) { index, game in
                     Button { open(game) } label: { row(game) }
@@ -165,10 +231,13 @@ struct HomeView: View {
                 }
             }
             .padding(.horizontal, 14)
-            .background(Color(uiColor: .secondarySystemGroupedBackground),
+            .background(Theme.cardSurface,
                         in: RoundedRectangle(cornerRadius: Metrics.cardCorner, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: Metrics.cardCorner, style: .continuous)
+                    .strokeBorder(Theme.cardBorder, lineWidth: 1))
             if library.games.count > shown.count {
-                Text("Showing \(shown.count) of \(library.games.count). The Library tab has the rest.")
+                Text("Showing \(shown.count) of \(library.games.count). Open the Library tab to browse all.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -177,17 +246,22 @@ struct HomeView: View {
 
     private func row(_ game: InstalledGame) -> some View {
         HStack(spacing: 12) {
-            CoverArtView(title: game.title, imagePath: game.coverArtPath, corner: 6)
+            CoverArtView(title: game.title, imagePath: game.coverArtPath, corner: 7)
                 .frame(width: 44, height: 58)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(game.title)
-                    .font(.subheadline.weight(.medium))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
-                Text(game.lastPlayedAt.map { "Played \(Self.relativeText($0))" } ?? "Not played yet")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(Theme.compatibilityColor(game.compatibility))
+                        .frame(width: 6, height: 6)
+                    Text(game.lastPlayedAt.map { "Played \(Self.relativeText($0))" } ?? game.compatibility.title)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
             }
             Spacer(minLength: 8)
             Image(systemName: "chevron.right")
@@ -199,12 +273,26 @@ struct HomeView: View {
     }
 
     private var emptyState: some View {
-        ContentUnavailableView {
-            Label("No games yet", systemImage: "gamecontroller")
-        } description: {
-            Text("Import a game from Files, or connect a store in the Library tab. DRM-free games run best.")
+        GlassCard(padding: 24) {
+            VStack(spacing: 14) {
+                Image(systemName: "gamecontroller.fill")
+                    .font(.system(size: 40, weight: .semibold))
+                    .foregroundStyle(Theme.actionGradient)
+                Text("Your Windows library starts here")
+                    .font(.title3.weight(.bold))
+                    .multilineTextAlignment(.center)
+                Text("Import a DRM-free game folder or .exe from Files, or connect Steam or Epic in the Library tab.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                Text("Powered by Madeira · Wine ARM64EC · FEX-Emu · DXMT")
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(.tertiary)
+                    .padding(.top, 4)
+            }
+            .frame(maxWidth: .infinity)
         }
-        .padding(.top, 40)
+        .padding(.top, 18)
     }
 
     // MARK: - Helpers
