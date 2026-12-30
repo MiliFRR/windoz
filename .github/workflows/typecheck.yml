@@ -18,8 +18,8 @@ concurrency:
 
 jobs:
   typecheck:
-    name: swiftc -typecheck (Xcode 27 / iOS 26+ target)
-    runs-on: xcode-27
+    name: swiftc -typecheck (iOS 26 SDK)
+    runs-on: macos-15
     timeout-minutes: 40
     steps:
       - name: Check out windoz + Madeira

@@ -14,9 +14,10 @@ concurrency:
 jobs:
   build:
     name: IPA (macOS, unsigned)
-    # StikJIT.xcframework was built with Swift 6.4 (Xcode 27), which emits
-    # Module::Type syntax that Xcode 26.3 on macos-15 cannot parse.
-    runs-on: xcode-27
+    # Use macos-15 (Xcode 26.3) so runs acquire a runner quickly; xcode-27 and
+    # macos-26 stay queued behind capacity constraints. StikJIT's .swiftinterface
+    # has its Swift 6.4 Module::Type selectors normalized so Xcode 26.3 parses it.
+    runs-on: macos-15
     timeout-minutes: 350
     env:
       LLVM_COMMIT: 8dfdcc7b7bf66834a761bd8de445840ef68e4d1a
